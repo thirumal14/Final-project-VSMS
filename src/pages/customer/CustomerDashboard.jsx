@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getCustomers, getJobs, getServiceCenters, addVehicle } from '../../utils/storage';
+import { getCustomers, getJobs, getServiceCenters, addVehicle, API_URL } from '../../utils/storage';
 import { useAuth } from '../../context/AuthContext';
 
 const CustomerDashboard = () => {
@@ -28,7 +28,7 @@ const CustomerDashboard = () => {
         const fetchVehicleHistory = async () => {
             if (selectedVehicle?.id) {
                 try {
-                    const response = await fetch(`http://localhost:5005/api/vehicle-history/${selectedVehicle.id}`);
+                    const response = await fetch(`${API_URL}/vehicle-history/${selectedVehicle.id}`);
                     if (response.ok) {
                         const history = await response.json();
                         setJobs(history);

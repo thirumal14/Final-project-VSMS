@@ -5,7 +5,7 @@ const JOBS_KEY = 'vss_jobs';
 // Helper to simulate delay
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export const API_URL = 'http://localhost:5005/api';
+export const API_URL = `http://${window.location.hostname}:5005/api`;
 
 export const getCustomers = async () => {
     console.log('Fetching customers from:', `${API_URL}/customers`);
