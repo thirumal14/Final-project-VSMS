@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { saveCustomer, API_URL } from '../../utils/storage';
+import { saveCustomer } from '../../utils/storage';
+import { db } from '../../firebase/config';
+import { collection, query, where, getDocs } from "firebase/firestore";
 
 const CustomerForm = () => {
     const navigate = useNavigate();
@@ -25,18 +27,29 @@ const CustomerForm = () => {
     // Auto-lookup effect for NIC
     useEffect(() => {
         const lookupCustomer = async () => {
-            // Trim NIC and check if it's long enough to be valid (min 8 chars as per validation)
             const cleanNic = formData.nic.trim();
             if (cleanNic.length >= 8) {
                 setLookupLoading(true);
                 try {
-                    const response = await fetch(`${API_URL}/customer-by-nic/${cleanNic}`);
-                    if (response.ok) {
-                        const data = await response.json();
-                        // Format DOB if it comes back from DB (usually YYYY-MM-DD or ISO)
-                        let formattedDob = data.dob || '';
-                        if (formattedDob) {
-                            formattedDob = new Date(formattedDob).toISOString().split('T')[0];
+                    // Search in 'customers' collection
+                    const q = query(
+                        collection(db, "customers"),
+                        where("NIC Number", "==", cleanNic)
+                    );
+                    const querySnapshot = await getDocs(q);
+
+                    if (!querySnapshot.empty) {
+                        const data = querySnapshot.docs[0].data();
+
+                        let formattedDob = data['Date of Birth'] || data.dob || '';
+                        if (formattedDob && formattedDob.includes('-')) {
+                            // Assume YYYY-MM-DD
+                        } else if (formattedDob.length === 8) {
+                            // Assume DDMMYYYY -> convert to YYYY-MM-DD for input type="date"
+                            const dd = formattedDob.substring(0, 2);
+                            const mm = formattedDob.substring(2, 4);
+                            const yyyy = formattedDob.substring(4, 8);
+                            formattedDob = `${yyyy}-${mm}-${dd}`;
                         }
 
                         setFormData(prev => ({
@@ -48,8 +61,9 @@ const CustomerForm = () => {
                             dob: formattedDob
                         }));
                         setIsExistingCustomer(true);
-                        setError(''); // Clear error if found
+                        setError('');
                     } else {
+                        // Try fallback if needed (e.g. searching 'nic_number' if that was used)
                         setIsExistingCustomer(false);
                     }
                 } catch (err) {
@@ -64,7 +78,7 @@ const CustomerForm = () => {
 
         const timer = setTimeout(() => {
             lookupCustomer();
-        }, 500); // Debounce to allow typing
+        }, 500);
 
         return () => clearTimeout(timer);
     }, [formData.nic]);

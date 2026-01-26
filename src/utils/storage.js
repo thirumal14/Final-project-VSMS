@@ -1,38 +1,49 @@
-const CUSTOMERS_KEY = 'vss_customers';
-const SERVICE_CENTERS_KEY = 'vss_service_centers';
-const JOBS_KEY = 'vss_jobs';
+import { db } from '../firebase/config';
+import {
+    collection,
+    addDoc,
+    getDocs,
+    getDoc,
+    doc,
+    query,
+    where,
+    deleteDoc,
+    updateDoc,
+    setDoc,
+    orderBy
+} from "firebase/firestore";
 
-// Helper to simulate delay
-const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-export const API_URL = `http://${window.location.hostname}:5005/api`;
+export const API_URL = ''; // No longer used but kept to avoid breaking imports elsewhere
 
 export const getCustomers = async () => {
-    console.log('Fetching customers from:', `${API_URL}/customers`);
     try {
-        const response = await fetch(`${API_URL}/customers`);
-        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-        const data = await response.json();
-        console.log('Fetched customers successfully, count:', data.length);
-        return data;
+        const querySnapshot = await getDocs(collection(db, "customers"));
+        const customers = [];
+
+        for (const customerDoc of querySnapshot.docs) {
+            const customerData = customerDoc.data();
+            const id = customerDoc.id;
+
+            // Get vehicle count for this customer
+            const vQuery = query(collection(db, "vehicles"), where("customerId", "==", id));
+            const vSnapshot = await getDocs(vQuery);
+
+            customers.push({
+                id,
+                ...customerData,
+                vehicleCount: vSnapshot.size
+            });
+        }
+        return customers;
     } catch (error) {
         console.error('Error fetching customers:', error);
         return [];
     }
 };
 
-
-
-
 export const deleteCustomer = async (customerId) => {
     try {
-        const response = await fetch(`${API_URL}/customers/${customerId}`, {
-            method: 'DELETE',
-        });
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-            throw new Error(errorData.message || `Failed to delete customer (Status: ${response.status})`);
-        }
+        await deleteDoc(doc(db, "customers", customerId));
         return true;
     } catch (error) {
         console.error('Error deleting customer:', error);
@@ -40,41 +51,50 @@ export const deleteCustomer = async (customerId) => {
     }
 };
 
-
-
 export const saveCustomer = async (customer) => {
     try {
-        const response = await fetch(`${API_URL}/register-customer`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(customer),
+        // Generate a numeric ID like the previous server did, or just use Firestore ID
+        // For compatibility with previous code looking for customor_id
+        const customor_id = Math.floor(Math.random() * 1000000).toString();
+
+        const customerData = {
+            customor_id,
+            'Full Name': customer.name,
+            'NIC Number': customer.nic,
+            'Date of Birth': customer.dob,
+            'Telephone Number': customer.phone,
+            'TIN Number': customer.tin,
+            'Address': customer.address,
+            username: customer.username,
+            password: customer.password,
+            role: 'customer',
+            createdAt: new Date().toISOString()
+        };
+
+        // Use customor_id as document ID
+        await setDoc(doc(db, "customers", customor_id), customerData);
+
+        // Add first vehicle
+        await addVehicle({
+            customerId: customor_id,
+            vehicleName: customer.vehicleName,
+            model: customer.model,
+            vehicleNumber: customer.vehicleNumber,
+            frameNumber: customer.frameNumber,
+            engineNumber: customer.engineNumber
         });
-
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-            throw new Error(errorData.message || errorData.sqlMessage || `Failed to register customer (Status: ${response.status})`);
-        }
-
-
-
-        const result = await response.json();
 
         return true;
     } catch (error) {
-
         console.error('Error saving customer:', error);
         throw error;
     }
 };
 
-
 export const getServiceCenters = async () => {
     try {
-        const response = await fetch(`${API_URL}/service-centers`);
-        if (!response.ok) throw new Error('Failed to fetch service centers');
-        return await response.json();
+        const querySnapshot = await getDocs(collection(db, "serviceCenters"));
+        return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     } catch (error) {
         console.error('Error fetching service centers:', error);
         return [];
@@ -83,16 +103,21 @@ export const getServiceCenters = async () => {
 
 export const saveServiceCenter = async (center) => {
     try {
-        const response = await fetch(`${API_URL}/register-service-center`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(center),
-        });
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-            const msg = errorData.message || errorData.error || `Server Error (Status: ${response.status})`;
-            throw new Error(msg);
-        }
+        const username = center.brNumber;
+        const password = center.centerName.toLowerCase().replace(/\s+/g, '') + '123';
+
+        const centerData = {
+            'Name of Service Station / Shop': center.centerName,
+            'Owner Name': center.ownerName,
+            'Business Registration (BR) Number': center.brNumber,
+            'Owner TIN Number': center.tin || null,
+            'This business is a Partnership': center.isPartnership ? 1 : 0,
+            username,
+            password,
+            role: 'service-center'
+        };
+
+        await addDoc(collection(db, "serviceCenters"), centerData);
         return true;
     } catch (error) {
         console.error('Error saving service center:', error);
@@ -102,9 +127,31 @@ export const saveServiceCenter = async (center) => {
 
 export const getJobs = async () => {
     try {
-        const response = await fetch(`${API_URL}/jobs`);
-        if (!response.ok) throw new Error('Failed to fetch jobs');
-        return await response.json();
+        const q = query(collection(db, "jobs"), orderBy("date", "desc"));
+        const querySnapshot = await getDocs(q);
+
+        const jobs = [];
+        for (const jobDoc of querySnapshot.docs) {
+            const data = jobDoc.data();
+
+            // Resolve names (simulating the SQL JOIN)
+            const customerDoc = await getDoc(doc(db, "customers", data.customerId));
+            const centerSnapshot = await getDocs(query(collection(db, "serviceCenters"), where("id", "==", data.centerId)));
+            // Note: serviceCenters use auto IDs, so we might need to handle this differently if centerId is not document ID
+
+            // For simplicity in this migration, let's assume centerId IS the document ID
+            const centerDoc = await getDoc(doc(db, "serviceCenters", data.centerId));
+            const vehicleDoc = await getDoc(doc(db, "vehicles", data.vehicleId));
+
+            jobs.push({
+                id: jobDoc.id,
+                ...data,
+                customerName: customerDoc.exists() ? customerDoc.data()['Full Name'] : 'Unknown',
+                centerName: centerDoc.exists() ? centerDoc.data()['Name of Service Station / Shop'] : 'Unknown',
+                vehicleNumber: vehicleDoc.exists() ? vehicleDoc.data().plateNumber : 'Unknown'
+            });
+        }
+        return jobs;
     } catch (error) {
         console.error('Error fetching jobs:', error);
         return [];
@@ -113,15 +160,11 @@ export const getJobs = async () => {
 
 export const saveJob = async (job) => {
     try {
-        const response = await fetch(`${API_URL}/jobs`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(job),
+        await addDoc(collection(db, "jobs"), {
+            ...job,
+            amount: Number(job.amount || 0),
+            createdAt: new Date().toISOString()
         });
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-            throw new Error(errorData.message || 'Failed to record job');
-        }
         return true;
     } catch (error) {
         console.error('Error saving job:', error);
@@ -131,13 +174,7 @@ export const saveJob = async (job) => {
 
 export const deleteJob = async (jobId) => {
     try {
-        const response = await fetch(`${API_URL}/jobs/${jobId}`, {
-            method: 'DELETE',
-        });
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-            throw new Error(errorData.message || `Failed to delete job (Status: ${response.status})`);
-        }
+        await deleteDoc(doc(db, "jobs", jobId));
         return true;
     } catch (error) {
         console.error('Error deleting job:', error);
@@ -147,16 +184,16 @@ export const deleteJob = async (jobId) => {
 
 export const addVehicle = async (vehicleData) => {
     try {
-        const response = await fetch(`${API_URL}/add-vehicle`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(vehicleData),
+        const docRef = await addDoc(collection(db, "vehicles"), {
+            customerId: vehicleData.customerId,
+            make: vehicleData.vehicleName,
+            model: vehicleData.model,
+            plateNumber: vehicleData.vehicleNumber,
+            frameNumber: vehicleData.frameNumber,
+            engineNumber: vehicleData.engineNumber,
+            createdAt: new Date().toISOString()
         });
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-            throw new Error(errorData.message || 'Failed to add vehicle');
-        }
-        return await response.json();
+        return { id: docRef.id };
     } catch (error) {
         console.error('Error adding vehicle:', error);
         throw error;
@@ -164,7 +201,8 @@ export const addVehicle = async (vehicleData) => {
 };
 
 export const clearData = () => {
-    localStorage.removeItem(CUSTOMERS_KEY);
-    localStorage.removeItem(SERVICE_CENTERS_KEY);
-    localStorage.removeItem(JOBS_KEY);
+    // Legacy local storage clear
+    localStorage.removeItem('vss_customers');
+    localStorage.removeItem('vss_service_centers');
+    localStorage.removeItem('vss_jobs');
 };

@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
-import { API_URL } from '../utils/storage';
+import { db } from '../firebase/config';
+import { collection, getDocs, query, where } from "firebase/firestore";
 
 const AuthContext = createContext(null);
 
@@ -8,7 +9,6 @@ export const AuthProvider = ({ children }) => {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        // Check local storage for existing session
         const storedUser = localStorage.getItem('vss_user');
         if (storedUser) {
             setUser(JSON.parse(storedUser));
@@ -25,56 +25,69 @@ export const AuthProvider = ({ children }) => {
             return { success: true, role: 'admin' };
         }
 
-        // Customer Login - Fetch from backend
+        // Customer Login - Query Firestore
         try {
-            const response = await fetch(`${API_URL}/login`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username, password })
-            });
+            const q = query(
+                collection(db, "customers"),
+                where("username", "==", username),
+                where("password", "==", password)
+            );
+            const querySnapshot = await getDocs(q);
 
-            const data = await response.json();
-            if (data.success) {
+            if (!querySnapshot.empty) {
+                const customerData = querySnapshot.docs[0].data();
+                const customerId = querySnapshot.docs[0].id;
+
+                // Fetch vehicles for this customer
+                const vQuery = query(collection(db, "vehicles"), where("customerId", "==", customerId));
+                const vSnapshot = await getDocs(vQuery);
+                const vehicles = vSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
                 const userData = {
-                    username: data.name,
+                    username: customerData['Full Name'],
                     role: 'customer',
-                    id: data.id.toString(),
-                    vehicles: data.vehicles || []
+                    id: customerId,
+                    vehicles: vehicles
                 };
                 setUser(userData);
                 localStorage.setItem('vss_user', JSON.stringify(userData));
-                return { success: true, role: 'customer', id: data.id };
+                return { success: true, role: 'customer', id: customerId };
             } else {
-                return { success: false, message: data.message || 'Invalid username or password' };
+                return { success: false, message: 'Invalid username or password' };
             }
         } catch (error) {
             console.error('Login error:', error);
-            return { success: false, message: 'Server connection failed' };
+            return { success: false, message: 'Firebase connection failed' };
         }
     };
 
     const serviceCenterLogin = async (username, password) => {
         try {
-            const response = await fetch(`${API_URL}/service-center-login`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username, password })
-            });
-            const data = await response.json();
-            if (data.success) {
+            const q = query(
+                collection(db, "serviceCenters"),
+                where("username", "==", username),
+                where("password", "==", password)
+            );
+            const querySnapshot = await getDocs(q);
+
+            if (!querySnapshot.empty) {
+                const centerData = querySnapshot.docs[0].data();
+                const centerId = querySnapshot.docs[0].id;
+
                 const userData = {
-                    username: data.name,
+                    username: centerData['Name of Service Station / Shop'],
                     role: 'service-center',
-                    id: data.id
+                    id: centerId
                 };
                 setUser(userData);
                 localStorage.setItem('vss_user', JSON.stringify(userData));
                 return { success: true, role: 'service-center' };
             } else {
-                return { success: false, message: data.message || 'Invalid credentials' };
+                return { success: false, message: 'Invalid credentials' };
             }
         } catch (error) {
-            return { success: false, message: 'Server connection failed' };
+            console.error('Service Center Login error:', error);
+            return { success: false, message: 'Firebase connection failed' };
         }
     };
 

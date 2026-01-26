@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getCustomers, getJobs, getServiceCenters, addVehicle, API_URL } from '../../utils/storage';
+import { getCustomers, getJobs, getServiceCenters, addVehicle } from '../../utils/storage';
 import { useAuth } from '../../context/AuthContext';
+import { db } from '../../firebase/config';
+import { collection, query, where, getDocs, orderBy } from "firebase/firestore";
 
 const CustomerDashboard = () => {
     const navigate = useNavigate();
@@ -28,11 +30,14 @@ const CustomerDashboard = () => {
         const fetchVehicleHistory = async () => {
             if (selectedVehicle?.id) {
                 try {
-                    const response = await fetch(`${API_URL}/vehicle-history/${selectedVehicle.id}`);
-                    if (response.ok) {
-                        const history = await response.json();
-                        setJobs(history);
-                    }
+                    const q = query(
+                        collection(db, "jobs"),
+                        where("vehicleId", "==", selectedVehicle.id),
+                        orderBy("date", "desc")
+                    );
+                    const querySnapshot = await getDocs(q);
+                    const history = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    setJobs(history);
                 } catch (err) {
                     console.error('Error fetching history:', err);
                 }

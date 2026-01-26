@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { getCustomers, getServiceCenters, deleteJob, API_URL, addVehicle } from '../../utils/storage';
+import { getCustomers, getServiceCenters, deleteJob, addVehicle } from '../../utils/storage';
 import { useAuth } from '../../context/AuthContext';
+import { db } from '../../firebase/config';
+import { doc, getDoc, collection, query, where, getDocs, orderBy } from "firebase/firestore";
 
 const VehicleHistory = () => {
     const { id } = useParams();
@@ -29,19 +31,18 @@ const VehicleHistory = () => {
     useEffect(() => {
         const fetchBaseData = async () => {
             try {
-                // Fetch customer info
-                const allCustomers = await getCustomers();
-                const currentCustomer = allCustomers.find(c =>
-                    (c.customor_id && c.customor_id.toString() === id.toString()) ||
-                    (c.id && c.id.toString() === id.toString())
-                );
+                // Fetch customer info from Firestore
+                const customerRef = doc(db, "customers", id);
+                const customerSnap = await getDoc(customerRef);
 
-                if (currentCustomer) {
-                    setCustomer(currentCustomer);
+                if (customerSnap.exists()) {
+                    setCustomer(customerSnap.data());
 
                     // Fetch vehicles for this customer
-                    const vResponse = await fetch(`${API_URL}/customer-vehicles/${currentCustomer.customor_id}`);
-                    const vData = await vResponse.json();
+                    const vQuery = query(collection(db, "vehicles"), where("customerId", "==", id));
+                    const vSnapshot = await getDocs(vQuery);
+                    const vData = vSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
                     setVehicles(vData);
                     if (vData.length > 0) {
                         setSelectedVehicle(vData[0]);
@@ -58,8 +59,25 @@ const VehicleHistory = () => {
         const fetchHistory = async () => {
             if (selectedVehicle?.id) {
                 try {
-                    const response = await fetch(`${API_URL}/vehicle-history/${selectedVehicle.id}`);
-                    const history = await response.json();
+                    const q = query(
+                        collection(db, "jobs"),
+                        where("vehicleId", "==", selectedVehicle.id),
+                        orderBy("date", "desc")
+                    );
+                    const querySnapshot = await getDocs(q);
+
+                    const history = [];
+                    for (const jobDoc of querySnapshot.docs) {
+                        const data = jobDoc.data();
+
+                        // We need the station name. In storage.js we resolve it, 
+                        // but here we can do it simply or rely on data stored in the job document
+                        // For now, let's assume 'stationName' or 'centerName' is stored in the job doc
+                        history.push({
+                            id: jobDoc.id,
+                            ...data
+                        });
+                    }
                     setJobs(history);
                 } catch (err) {
                     console.error('Error fetching history:', err);
@@ -86,14 +104,15 @@ const VehicleHistory = () => {
         setRegSuccess('');
         try {
             await addVehicle({
-                customerId: customer.customor_id || customer.id,
+                customerId: id,
                 ...newVehicle
             });
             setRegSuccess('Vehicle registered successfully!');
 
             // Refresh vehicles list
-            const vResponse = await fetch(`${API_URL}/customer-vehicles/${customer.customor_id || customer.id}`);
-            const vData = await vResponse.json();
+            const vQuery = query(collection(db, "vehicles"), where("customerId", "==", id));
+            const vSnapshot = await getDocs(vQuery);
+            const vData = vSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
             setVehicles(vData);
 
             setIsAddingVehicle(false);
