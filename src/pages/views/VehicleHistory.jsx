@@ -1,9 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { getCustomers, getServiceCenters, deleteJob, addVehicle } from '../../utils/storage';
+import { getServiceCenters, deleteJob, updateJob, addVehicle, updateCustomer, updateVehicle, API_URL } from '../../utils/storage';
 import { useAuth } from '../../context/AuthContext';
-import { db } from '../../firebase/config';
-import { doc, getDoc, collection, query, where, getDocs, orderBy } from "firebase/firestore";
 
 const VehicleHistory = () => {
     const { id } = useParams();
@@ -19,10 +17,13 @@ const VehicleHistory = () => {
         model: '',
         vehicleNumber: '',
         frameNumber: '',
-        engineNumber: ''
+        engineNumber: '',
+        manufactureYear: '',
+        registeredYear: ''
     });
     const [regError, setRegError] = useState('');
     const [regSuccess, setRegSuccess] = useState('');
+    const [error, setError] = useState('');
 
     const isAdmin = user?.role === 'admin';
     const isOwner = user?.role === 'customer' && user.id === id;
@@ -30,26 +31,28 @@ const VehicleHistory = () => {
 
     useEffect(() => {
         const fetchBaseData = async () => {
+            setError('');
             try {
-                // Fetch customer info from Firestore
-                const customerRef = doc(db, "customers", id);
-                const customerSnap = await getDoc(customerRef);
+                // Fetch customer info from MongoDB API
+                const cResponse = await fetch(`${API_URL}/customers/${id}`);
+                if (!cResponse.ok) throw new Error(`Failed to fetch customer: ${cResponse.statusText}`);
 
-                if (customerSnap.exists()) {
-                    setCustomer(customerSnap.data());
+                const cData = await cResponse.json();
+                setCustomer(cData);
 
-                    // Fetch vehicles for this customer
-                    const vQuery = query(collection(db, "vehicles"), where("customerId", "==", id));
-                    const vSnapshot = await getDocs(vQuery);
-                    const vData = vSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                // Fetch vehicles for this customer
+                const vResponse = await fetch(`${API_URL}/vehicles/customer/${id}`);
+                if (!vResponse.ok) throw new Error(`Failed to fetch vehicles: ${vResponse.statusText}`);
 
-                    setVehicles(vData);
-                    if (vData.length > 0) {
-                        setSelectedVehicle(vData[0]);
-                    }
+                const vData = await vResponse.json();
+
+                setVehicles(vData);
+                if (vData.length > 0) {
+                    setSelectedVehicle(vData[0]);
                 }
             } catch (err) {
                 console.error('Error fetching base data:', err);
+                setError(err.message);
             }
         };
         fetchBaseData();
@@ -57,28 +60,15 @@ const VehicleHistory = () => {
 
     useEffect(() => {
         const fetchHistory = async () => {
-            if (selectedVehicle?.id) {
+            if (selectedVehicle?._id) {
                 try {
-                    const q = query(
-                        collection(db, "jobs"),
-                        where("vehicleId", "==", selectedVehicle.id),
-                        orderBy("date", "desc")
-                    );
-                    const querySnapshot = await getDocs(q);
-
-                    const history = [];
-                    for (const jobDoc of querySnapshot.docs) {
-                        const data = jobDoc.data();
-
-                        // We need the station name. In storage.js we resolve it, 
-                        // but here we can do it simply or rely on data stored in the job document
-                        // For now, let's assume 'stationName' or 'centerName' is stored in the job doc
-                        history.push({
-                            id: jobDoc.id,
-                            ...data
-                        });
+                    const response = await fetch(`${API_URL}/jobs/vehicle/${selectedVehicle._id}`);
+                    if (response.ok) {
+                        const history = await response.json();
+                        setJobs(history);
+                    } else {
+                        console.error('Error fetching job history:', response.statusText);
                     }
-                    setJobs(history);
                 } catch (err) {
                     console.error('Error fetching history:', err);
                 }
@@ -90,8 +80,9 @@ const VehicleHistory = () => {
     const handleDelete = async (jobId) => {
         if (window.confirm('Are you sure you want to delete this service log?')) {
             try {
+                // Assuming deleteJob utility is updated to use API
                 await deleteJob(jobId);
-                setJobs(jobs.filter(j => j.id !== jobId));
+                setJobs(jobs.filter(j => j._id !== jobId));
             } catch (err) {
                 alert('Failed to delete log');
             }
@@ -103,6 +94,7 @@ const VehicleHistory = () => {
         setRegError('');
         setRegSuccess('');
         try {
+            // Assuming addVehicle utility is updated to use API
             await addVehicle({
                 customerId: id,
                 ...newVehicle
@@ -110,10 +102,13 @@ const VehicleHistory = () => {
             setRegSuccess('Vehicle registered successfully!');
 
             // Refresh vehicles list
-            const vQuery = query(collection(db, "vehicles"), where("customerId", "==", id));
-            const vSnapshot = await getDocs(vQuery);
-            const vData = vSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-            setVehicles(vData);
+            const vResponse = await fetch(`${API_URL}/vehicles/customer/${id}`);
+            if (vResponse.ok) {
+                const vData = await vResponse.json();
+                setVehicles(vData);
+            } else {
+                console.error('Error refreshing vehicles:', vResponse.statusText);
+            }
 
             setIsAddingVehicle(false);
             setNewVehicle({
@@ -121,12 +116,126 @@ const VehicleHistory = () => {
                 model: '',
                 vehicleNumber: '',
                 frameNumber: '',
-                engineNumber: ''
+                engineNumber: '',
+                manufactureYear: '',
+                registeredYear: ''
             });
         } catch (err) {
             setRegError(err.message || 'Failed to register vehicle');
         }
     };
+
+    // Edit Job Logic
+    const [editingJob, setEditingJob] = useState(null);
+    const [editForm, setEditForm] = useState({
+        jobDescription: '',
+        amount: '',
+        stationName: '' // Note: stationName might be displayed but we usually update description/amount
+    });
+    const [editError, setEditError] = useState('');
+
+    const startEdit = (job) => {
+        setEditingJob(job);
+        setEditForm({
+            jobDescription: job.jobDescription || '',
+            amount: job.amount || '',
+            stationName: job.stationName || ''
+        });
+        setEditError('');
+    };
+
+    const cancelEdit = () => {
+        setEditingJob(null);
+        setEditForm({});
+        setEditError('');
+    };
+
+    // Edit Customer Logic
+    const [isEditingCustomer, setIsEditingCustomer] = useState(false);
+    const [customerForm, setCustomerForm] = useState({});
+    const [customerError, setCustomerError] = useState('');
+
+    const startEditCustomer = () => {
+        setCustomerForm({
+            name: customer['Full Name'] || '',
+            nic: customer['NIC Number'] || '',
+            phone: customer['Telephone Number'] || '',
+            address: customer['Address'] || '',
+            tin: customer['TIN Number'] || '',
+            dob: customer['Date of Birth'] || ''
+        });
+        setIsEditingCustomer(true);
+        setCustomerError('');
+    };
+
+    const handleUpdateCustomer = async (e) => {
+        e.preventDefault();
+        setCustomerError('');
+        try {
+            const updated = await updateCustomer(id, {
+                fullName: customerForm.name,
+                nicNumber: customerForm.nic,
+                telephoneNumber: customerForm.phone,
+                address: customerForm.address,
+                tinNumber: customerForm.tin,
+                dob: customerForm.dob
+            });
+            setCustomer({ ...customer, ...updated, 'Full Name': updated.fullName || customerForm.name }); // Optimistic/Merged update
+            setIsEditingCustomer(false);
+        } catch (err) {
+            setCustomerError(err.message);
+        }
+    };
+
+    // Edit Vehicle Logic
+    const [isEditingVehicle, setIsEditingVehicle] = useState(false);
+    const [vehicleForm, setVehicleForm] = useState({});
+    const [vehicleError, setVehicleError] = useState('');
+
+    const startEditVehicle = () => {
+        if (!selectedVehicle) return;
+        setVehicleForm({
+            make: selectedVehicle.make || '',
+            model: selectedVehicle.model || '',
+            plate: selectedVehicle.plateNumber || '',
+            frame: selectedVehicle.frameNumber || '',
+            engine: selectedVehicle.engineNumber || '',
+            manufactureYear: selectedVehicle.manufactureYear || '',
+            registeredYear: selectedVehicle.registeredYear || ''
+        });
+        setIsEditingVehicle(true);
+        setVehicleError('');
+    };
+
+    const handleUpdateVehicle = async (e) => {
+        e.preventDefault();
+        setVehicleError('');
+        try {
+            const vehicleId = selectedVehicle._id || selectedVehicle.id;
+            if (!vehicleId) {
+                throw new Error("Vehicle ID is missing. Cannot update.");
+            }
+            const updated = await updateVehicle(vehicleId, {
+                make: vehicleForm.make,
+                model: vehicleForm.model,
+                plateNumber: vehicleForm.plate,
+                frameNumber: vehicleForm.frame,
+                engineNumber: vehicleForm.engine,
+                manufactureYear: vehicleForm.manufactureYear,
+                registeredYear: vehicleForm.registeredYear
+            });
+
+            // Update local state
+            const updatedList = vehicles.map(v => (v.id === updated.id || v._id === updated._id) ? updated : v);
+            setVehicles(updatedList);
+            setSelectedVehicle(updated);
+            setIsEditingVehicle(false);
+        } catch (err) {
+            setVehicleError(err.message);
+        }
+    };
+
+
 
     if (!canView) return (
         <div className="animate-fade-in" style={{ padding: '2rem', textAlign: 'center' }}>
@@ -136,76 +245,147 @@ const VehicleHistory = () => {
         </div>
     );
 
+    if (error) return (
+        <div className="animate-fade-in" style={{ padding: '2rem', textAlign: 'center', color: 'red' }}>
+            <h3>Error Loading History</h3>
+            <p>{error}</p>
+            <button onClick={() => navigate(-1)} className="btn btn-primary" style={{ marginTop: '1rem' }}>Go Back</button>
+        </div>
+    );
+
     if (!customer) return <div className="animate-fade-in" style={{ padding: '2rem' }}><h3>Loading history...</h3></div>;
 
     return (
         <div className="animate-fade-in">
-            <div style={{ marginBottom: '2rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+            <div style={{
+                marginBottom: '2rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '1.5rem',
+                flexWrap: 'wrap',
+                backgroundColor: 'white',
+                padding: '1.5rem',
+                borderRadius: '16px',
+                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+            }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                    <button onClick={() => navigate(-1)} className="btn btn-outline">← Back</button>
-                    <button onClick={() => navigate('/dashboard')} className="btn btn-outline">🏠 Main Menu</button>
-                    <h2>Management: <span style={{ color: 'var(--primary-color)' }}>{customer['Full Name']}</span></h2>
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                        <button onClick={() => navigate(-1)} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            <span>←</span> Back
+                        </button>
+                        <button onClick={() => navigate(user?.role === 'customer' ? '/customer/dashboard' : '/dashboard')} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            <span>🏠</span> Main Menu
+                        </button>
+                    </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flex: 1, justifyContent: 'center' }}>
+                    <h2 style={{ margin: 0, fontSize: '1.5rem', color: '#1E293B' }}>
+                        Management: <span style={{ color: 'var(--primary-color)', fontWeight: 700 }}>{customer['Full Name']}</span>
+                    </h2>
+                    {isAdmin && (
+                        <button onClick={startEditCustomer} className="btn btn-outline" style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                            <span>✏️</span> Edit
+                        </button>
+                    )}
                 </div>
                 {isAdmin && (
                     <button
                         onClick={() => setIsAddingVehicle(!isAddingVehicle)}
-                        className="btn btn-primary"
+                        className={`btn ${isAddingVehicle ? 'btn-outline' : 'btn-primary'}`}
+                        style={{ minWidth: '160px' }}
                     >
-                        {isAddingVehicle ? 'Cancel' : '+ Register New Vehicle'}
+                        {isAddingVehicle ? 'Cancel Registration' : '+ Register New Vehicle'}
                     </button>
                 )}
             </div>
 
             {isAdmin && isAddingVehicle && (
-                <div className="card animate-fade-in" style={{ marginBottom: '2rem', border: '1px solid var(--primary-color)' }}>
-                    <h3 style={{ marginBottom: '1.5rem' }}>Register New Vehicle for {customer['Full Name']}</h3>
-                    <form onSubmit={handleAddVehicle} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                <div className="card animate-fade-in" style={{
+                    marginBottom: '2rem',
+                    border: 'none',
+                    boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+                    padding: '2rem',
+                    borderRadius: '16px',
+                    background: 'linear-gradient(to bottom right, #ffffff, #f8fafc)'
+                }}>
+                    <h3 style={{ marginBottom: '2rem', fontSize: '1.25rem', color: '#334155', borderBottom: '2px solid #E2E8F0', paddingBottom: '1rem' }}>
+                        Register New Vehicle for <span style={{ color: 'var(--primary-color)' }}>{customer['Full Name']}</span>
+                    </h3>
+                    <form onSubmit={handleAddVehicle} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1.5rem' }}>
                         <div className="form-group">
-                            <label className="form-label">Make</label>
+                            <label className="form-label" style={{ fontWeight: 600, color: '#475569', marginBottom: '0.5rem', display: 'block' }}>Make</label>
                             <input
                                 type="text" className="form-input" required
                                 value={newVehicle.vehicleName}
                                 onChange={e => setNewVehicle({ ...newVehicle, vehicleName: e.target.value })}
                                 placeholder="e.g. Toyota"
+                                style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0' }}
                             />
                         </div>
                         <div className="form-group">
-                            <label className="form-label">Model</label>
+                            <label className="form-label" style={{ fontWeight: 600, color: '#475569', marginBottom: '0.5rem', display: 'block' }}>Model</label>
                             <input
                                 type="text" className="form-input" required
                                 value={newVehicle.model}
                                 onChange={e => setNewVehicle({ ...newVehicle, model: e.target.value })}
                                 placeholder="e.g. Corolla"
+                                style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0' }}
                             />
                         </div>
                         <div className="form-group">
-                            <label className="form-label">Plate Number</label>
+                            <label className="form-label" style={{ fontWeight: 600, color: '#475569', marginBottom: '0.5rem', display: 'block' }}>Plate Number</label>
                             <input
                                 type="text" className="form-input" required
                                 value={newVehicle.vehicleNumber}
                                 onChange={e => setNewVehicle({ ...newVehicle, vehicleNumber: e.target.value })}
                                 placeholder="ABC-1234"
+                                style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0' }}
                             />
                         </div>
                         <div className="form-group">
-                            <label className="form-label">Frame Number</label>
+                            <label className="form-label" style={{ fontWeight: 600, color: '#475569', marginBottom: '0.5rem', display: 'block' }}>Frame Number</label>
                             <input
                                 type="text" className="form-input" required
                                 value={newVehicle.frameNumber}
                                 onChange={e => setNewVehicle({ ...newVehicle, frameNumber: e.target.value })}
+                                style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0' }}
                             />
                         </div>
                         <div className="form-group">
-                            <label className="form-label">Engine Number</label>
+                            <label className="form-label" style={{ fontWeight: 600, color: '#475569', marginBottom: '0.5rem', display: 'block' }}>Engine Number</label>
                             <input
                                 type="text" className="form-input" required
                                 value={newVehicle.engineNumber}
                                 onChange={e => setNewVehicle({ ...newVehicle, engineNumber: e.target.value })}
+                                style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0' }}
                             />
                         </div>
-                        <div style={{ gridColumn: '1 / -1', marginTop: '1rem' }}>
-                            {regError && <p style={{ color: 'red', marginBottom: '1rem' }}>{regError}</p>}
-                            <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>Register Vehicle</button>
+                        <div className="form-group">
+                            <label className="form-label" style={{ fontWeight: 600, color: '#475569', marginBottom: '0.5rem', display: 'block' }}>Manufacture Year</label>
+                            <input
+                                type="number" className="form-input"
+                                value={newVehicle.manufactureYear}
+                                onChange={e => setNewVehicle({ ...newVehicle, manufactureYear: e.target.value })}
+                                placeholder="YYYY"
+                                style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0' }}
+                            />
+                        </div>
+                        <div className="form-group">
+                            <label className="form-label" style={{ fontWeight: 600, color: '#475569', marginBottom: '0.5rem', display: 'block' }}>Registered Year</label>
+                            <input
+                                type="number" className="form-input"
+                                value={newVehicle.registeredYear}
+                                onChange={e => setNewVehicle({ ...newVehicle, registeredYear: e.target.value })}
+                                placeholder="YYYY"
+                                style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0' }}
+                            />
+                        </div>
+                        <div style={{ gridColumn: '1 / -1', marginTop: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                            {regError && <div style={{ padding: '0.75rem', backgroundColor: '#FEE2E2', color: '#DC2626', borderRadius: '8px', fontSize: '0.9rem' }}>{regError}</div>}
+                            <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '1rem', fontSize: '1.1rem', fontWeight: 600, boxShadow: '0 4px 6px -1px rgba(var(--primary-rgb), 0.4)' }}>
+                                Register New Vehicle
+                            </button>
                         </div>
                     </form>
                 </div>
@@ -242,12 +422,17 @@ const VehicleHistory = () => {
                 <>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
                         <div className="card">
-                            <h4 style={{ marginBottom: '1rem', borderBottom: '1px solid #eee', paddingBottom: '0.5rem' }}>Vehicle Information</h4>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', borderBottom: '1px solid #eee', paddingBottom: '0.5rem' }}>
+                                <h4 style={{ margin: 0 }}>Vehicle Information</h4>
+                                {isAdmin && <button onClick={startEditVehicle} className="btn btn-outline" style={{ padding: '0.25rem 0.5rem', fontSize: '0.8rem' }}>✏️ Edit</button>}
+                            </div>
                             <div style={infoGrid}>
                                 <span style={labelStyle}>Make/Model:</span> <span>{selectedVehicle.make} {selectedVehicle.model}</span>
                                 <span style={labelStyle}>Plate No:</span> <span style={{ fontWeight: 600 }}>{selectedVehicle.plateNumber}</span>
                                 <span style={labelStyle}>Frame No:</span> <span style={{ fontFamily: 'monospace' }}>{selectedVehicle.frameNumber}</span>
                                 <span style={labelStyle}>Engine No:</span> <span style={{ fontFamily: 'monospace' }}>{selectedVehicle.engineNumber}</span>
+                                <span style={labelStyle}>Manufactured:</span> <span>{selectedVehicle.manufactureYear || 'N/A'}</span>
+                                <span style={labelStyle}>Registered:</span> <span>{selectedVehicle.registeredYear || 'N/A'}</span>
                             </div>
                         </div>
                     </div>
@@ -282,7 +467,10 @@ const VehicleHistory = () => {
                                             </td>
                                             {isAdmin && (
                                                 <td style={{ ...tdStyle, textAlign: 'center' }}>
-                                                    <button onClick={() => handleDelete(job.id)} style={{ background: 'none', border: 'none', cursor: 'pointer' }} title="Delete Log">🗑️</button>
+                                                    <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem' }}>
+                                                        <button onClick={() => startEdit(job)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.2rem' }} title="Edit Log">✏️</button>
+                                                        <button onClick={() => handleDelete(job.id || job._id)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.2rem' }} title="Delete Log">🗑️</button>
+                                                    </div>
                                                 </td>
                                             )}
                                         </tr>
@@ -291,7 +479,146 @@ const VehicleHistory = () => {
                             </table>
                         )}
                     </div>
+
+                    {/* Edit Job Modal */}
+                    {editingJob && (
+                        <div style={{
+                            position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+                            backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000
+                        }}>
+                            <div className="card animate-fade-in" style={{ width: '90%', maxWidth: '500px', backgroundColor: 'white' }}>
+                                <h3 style={{ marginBottom: '1.5rem' }}>Edit Service Log</h3>
+                                {editError && <div className="form-error" style={{ marginBottom: '1rem' }}>{editError}</div>}
+                                <form onSubmit={handleUpdateJob}>
+                                    <div className="form-group">
+                                        <label className="form-label">Job Description</label>
+                                        <textarea
+                                            className="form-input"
+                                            rows="3"
+                                            value={editForm.jobDescription}
+                                            onChange={e => setEditForm({ ...editForm, jobDescription: e.target.value })}
+                                            required
+                                        />
+                                    </div>
+                                    <div className="form-group">
+                                        <label className="form-label">Invoice Amount (LKR)</label>
+                                        <input
+                                            type="number"
+                                            className="form-input"
+                                            value={editForm.amount}
+                                            onChange={e => setEditForm({ ...editForm, amount: e.target.value })}
+                                            required
+                                        />
+                                    </div>
+                                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem', marginTop: '1.5rem' }}>
+                                        <button type="button" onClick={cancelEdit} className="btn btn-outline">Cancel</button>
+                                        <button type="submit" className="btn btn-primary">Save Changes</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    )}
                 </>
+            )}
+
+            {/* Edit Customer Modal */}
+            {isEditingCustomer && (
+                <div style={{
+                    position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+                    backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000
+                }}>
+                    <div className="card animate-fade-in" style={{ width: '90%', maxWidth: '500px', backgroundColor: 'white', maxHeight: '90vh', overflowY: 'auto' }}>
+                        <h3 style={{ marginBottom: '1.5rem' }}>Edit Customer Details</h3>
+                        {customerError && <div className="form-error" style={{ marginBottom: '1rem' }}>{customerError}</div>}
+                        <form onSubmit={handleUpdateCustomer}>
+                            <div className="form-group">
+                                <label className="form-label">Full Name</label>
+                                <input className="form-input" value={customerForm.name} onChange={e => setCustomerForm({ ...customerForm, name: e.target.value })} required />
+                            </div>
+                            <div className="form-group">
+                                <label className="form-label">Address</label>
+                                <textarea className="form-input" rows="2" value={customerForm.address} onChange={e => setCustomerForm({ ...customerForm, address: e.target.value })} required />
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                                <div className="form-group">
+                                    <label className="form-label">Phone</label>
+                                    <input className="form-input" value={customerForm.phone} onChange={e => setCustomerForm({ ...customerForm, phone: e.target.value })} required />
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">NIC</label>
+                                    <input className="form-input" value={customerForm.nic} onChange={e => setCustomerForm({ ...customerForm, nic: e.target.value })} required />
+                                </div>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                                <div className="form-group">
+                                    <label className="form-label">TIN</label>
+                                    <input className="form-input" value={customerForm.tin} onChange={e => setCustomerForm({ ...customerForm, tin: e.target.value })} />
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">DOB</label>
+                                    <input className="form-input" type="date" value={customerForm.dob} onChange={e => setCustomerForm({ ...customerForm, dob: e.target.value })} />
+                                </div>
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem', marginTop: '1.5rem' }}>
+                                <button type="button" onClick={() => setIsEditingCustomer(false)} className="btn btn-outline">Cancel</button>
+                                <button type="submit" className="btn btn-primary">Save Changes</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Edit Vehicle Modal */}
+            {isEditingVehicle && (
+                <div style={{
+                    position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+                    backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000
+                }}>
+                    <div className="card animate-fade-in" style={{ width: '90%', maxWidth: '500px', backgroundColor: 'white', maxHeight: '90vh', overflowY: 'auto' }}>
+                        <h3 style={{ marginBottom: '1.5rem' }}>Edit Vehicle Details</h3>
+                        {vehicleError && <div className="form-error" style={{ marginBottom: '1rem' }}>{vehicleError}</div>}
+                        <form onSubmit={handleUpdateVehicle}>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                                <div className="form-group">
+                                    <label className="form-label">Make</label>
+                                    <input className="form-input" value={vehicleForm.make} onChange={e => setVehicleForm({ ...vehicleForm, make: e.target.value })} required />
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">Model</label>
+                                    <input className="form-input" value={vehicleForm.model} onChange={e => setVehicleForm({ ...vehicleForm, model: e.target.value })} required />
+                                </div>
+                            </div>
+                            <div className="form-group">
+                                <label className="form-label">Plate Number</label>
+                                <input className="form-input" value={vehicleForm.plate} onChange={e => setVehicleForm({ ...vehicleForm, plate: e.target.value })} required />
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                                <div className="form-group">
+                                    <label className="form-label">Frame No</label>
+                                    <input className="form-input" value={vehicleForm.frame} onChange={e => setVehicleForm({ ...vehicleForm, frame: e.target.value })} required />
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">Engine No</label>
+                                    <input className="form-input" value={vehicleForm.engine} onChange={e => setVehicleForm({ ...vehicleForm, engine: e.target.value })} required />
+                                </div>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                                <div className="form-group">
+                                    <label className="form-label">Manufactured</label>
+                                    <input className="form-input" type="number" value={vehicleForm.manufactureYear} onChange={e => setVehicleForm({ ...vehicleForm, manufactureYear: e.target.value })} placeholder="YYYY" />
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">Registered</label>
+                                    <input className="form-input" type="number" value={vehicleForm.registeredYear} onChange={e => setVehicleForm({ ...vehicleForm, registeredYear: e.target.value })} placeholder="YYYY" />
+                                </div>
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem', marginTop: '1.5rem' }}>
+                                <button type="button" onClick={() => setIsEditingVehicle(false)} className="btn btn-outline">Cancel</button>
+                                <button type="submit" className="btn btn-primary">Save Changes</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
             )}
         </div>
     );

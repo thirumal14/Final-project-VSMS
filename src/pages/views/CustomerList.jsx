@@ -48,8 +48,7 @@ const CustomerList = () => {
 
     // Navigate to vehicle history
     const viewHistory = (customer) => {
-        // Use customor_id from database if available, otherwise fallback to id from legacy storage
-        const id = customer.customor_id || customer.id;
+        const id = customer._id;
         navigate(`/history/${id}`);
     };
 

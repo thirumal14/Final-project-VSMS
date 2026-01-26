@@ -40,8 +40,18 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
 // Layout Component
 const MainLayout = ({ children }) => {
   const { user, logout } = useAuth();
+  const getThemeClass = () => {
+    if (!user) return 'theme-guest';
+    switch (user.role) {
+      case 'customer': return 'theme-customer';
+      case 'service-center': return 'theme-service-center';
+      case 'admin': return 'theme-admin';
+      default: return 'theme-admin';
+    }
+  };
+
   return (
-    <div className="layout">
+    <div className={`layout ${getThemeClass()}`}>
       <header className="app-header">
         <div className="container header-content">
           <div className="logo">

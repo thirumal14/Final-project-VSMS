@@ -1,6 +1,5 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
-import { db } from '../firebase/config';
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { API_URL } from '../utils/storage';
 
 const AuthContext = createContext(null);
 
@@ -25,59 +24,53 @@ export const AuthProvider = ({ children }) => {
             return { success: true, role: 'admin' };
         }
 
-        // Customer Login - Query Firestore
+        // Customer Login - Call API
         try {
-            const q = query(
-                collection(db, "customers"),
-                where("username", "==", username),
-                where("password", "==", password)
-            );
-            const querySnapshot = await getDocs(q);
+            const response = await fetch(`${API_URL}/customers/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
 
-            if (!querySnapshot.empty) {
-                const customerData = querySnapshot.docs[0].data();
-                const customerId = querySnapshot.docs[0].id;
+            if (response.ok) {
+                const customer = await response.json();
 
                 // Fetch vehicles for this customer
-                const vQuery = query(collection(db, "vehicles"), where("customerId", "==", customerId));
-                const vSnapshot = await getDocs(vQuery);
-                const vehicles = vSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                const vResponse = await fetch(`${API_URL}/vehicles/customer/${customer._id}`);
+                const vehicles = await vResponse.json();
 
                 const userData = {
-                    username: customerData['Full Name'],
+                    username: customer.fullName,
                     role: 'customer',
-                    id: customerId,
+                    id: customer._id,
                     vehicles: vehicles
                 };
                 setUser(userData);
                 localStorage.setItem('vss_user', JSON.stringify(userData));
-                return { success: true, role: 'customer', id: customerId };
+                return { success: true, role: 'customer', id: customer._id };
             } else {
                 return { success: false, message: 'Invalid username or password' };
             }
         } catch (error) {
             console.error('Login error:', error);
-            return { success: false, message: 'Firebase connection failed' };
+            return { success: false, message: 'Database connection failed' };
         }
     };
 
     const serviceCenterLogin = async (username, password) => {
         try {
-            const q = query(
-                collection(db, "serviceCenters"),
-                where("username", "==", username),
-                where("password", "==", password)
-            );
-            const querySnapshot = await getDocs(q);
+            const response = await fetch(`${API_URL}/service-centers/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
 
-            if (!querySnapshot.empty) {
-                const centerData = querySnapshot.docs[0].data();
-                const centerId = querySnapshot.docs[0].id;
-
+            if (response.ok) {
+                const center = await response.json();
                 const userData = {
-                    username: centerData['Name of Service Station / Shop'],
+                    username: center.name,
                     role: 'service-center',
-                    id: centerId
+                    id: center._id
                 };
                 setUser(userData);
                 localStorage.setItem('vss_user', JSON.stringify(userData));
@@ -87,7 +80,7 @@ export const AuthProvider = ({ children }) => {
             }
         } catch (error) {
             console.error('Service Center Login error:', error);
-            return { success: false, message: 'Firebase connection failed' };
+            return { success: false, message: 'Database connection failed' };
         }
     };
 

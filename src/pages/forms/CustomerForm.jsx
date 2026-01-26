@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { saveCustomer } from '../../utils/storage';
-import { db } from '../../firebase/config';
-import { collection, query, where, getDocs } from "firebase/firestore";
+import { saveCustomer, API_URL } from '../../utils/storage';
 
 const CustomerForm = () => {
     const navigate = useNavigate();
@@ -17,6 +15,8 @@ const CustomerForm = () => {
         vehicleNumber: '',
         frameNumber: '',
         engineNumber: '',
+        manufactureYear: '',
+        registeredYear: '',
         dob: ''
     });
     const [loading, setLoading] = useState(false);
@@ -31,21 +31,15 @@ const CustomerForm = () => {
             if (cleanNic.length >= 8) {
                 setLookupLoading(true);
                 try {
-                    // Search in 'customers' collection
-                    const q = query(
-                        collection(db, "customers"),
-                        where("NIC Number", "==", cleanNic)
-                    );
-                    const querySnapshot = await getDocs(q);
+                    const response = await fetch(`${API_URL}/customers/by-nic/${cleanNic}`);
 
-                    if (!querySnapshot.empty) {
-                        const data = querySnapshot.docs[0].data();
+                    if (response.ok) {
+                        const data = await response.json();
 
                         let formattedDob = data['Date of Birth'] || data.dob || '';
                         if (formattedDob && formattedDob.includes('-')) {
                             // Assume YYYY-MM-DD
                         } else if (formattedDob.length === 8) {
-                            // Assume DDMMYYYY -> convert to YYYY-MM-DD for input type="date"
                             const dd = formattedDob.substring(0, 2);
                             const mm = formattedDob.substring(2, 4);
                             const yyyy = formattedDob.substring(4, 8);
@@ -54,16 +48,15 @@ const CustomerForm = () => {
 
                         setFormData(prev => ({
                             ...prev,
-                            name: data['Full Name'] || data.full_name || data.name || '',
+                            name: data['Full Name'] || data.full_name || data.fullName || '',
                             phone: data['Telephone Number'] || data.telephone_number || data.phone || '',
-                            tin: data['TIN Number'] || data.tin_number || data.tin || '',
+                            tin: data['TIN Number'] || data.tin_number || data.tinNumber || '',
                             address: data['Address'] || data.address || '',
                             dob: formattedDob
                         }));
                         setIsExistingCustomer(true);
                         setError('');
                     } else {
-                        // Try fallback if needed (e.g. searching 'nic_number' if that was used)
                         setIsExistingCustomer(false);
                     }
                 } catch (err) {
@@ -120,6 +113,7 @@ const CustomerForm = () => {
             await saveCustomer(credentialData);
             navigate('/view/customers');
         } catch (err) {
+            console.error('Save error:', err);
             setError(err.message || 'Failed to save customer.');
         } finally {
             setLoading(false);
@@ -209,6 +203,17 @@ const CustomerForm = () => {
                             <div className="form-group">
                                 <label className="form-label">Engine Number</label>
                                 <input name="engineNumber" className="form-input" value={formData.engineNumber} onChange={handleChange} required placeholder="ENG456" />
+                            </div>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                            <div className="form-group">
+                                <label className="form-label">Manufacture Year</label>
+                                <input type="number" name="manufactureYear" className="form-input" value={formData.manufactureYear} onChange={handleChange} placeholder="YYYY" />
+                            </div>
+                            <div className="form-group">
+                                <label className="form-label">Registered Year</label>
+                                <input type="number" name="registeredYear" className="form-input" value={formData.registeredYear} onChange={handleChange} placeholder="YYYY" />
                             </div>
                         </div>
                     </div>

@@ -50,7 +50,12 @@ const ServiceCenterForm = () => {
             }, 2000);
         } catch (err) {
             console.error('Registration error:', err);
-            setError(err.message || 'Failed to save service center.');
+            const msg = err.message || '';
+            if (msg.includes('YOUR_API_KEY') || msg.includes('API key')) {
+                setError('Database Error: Firebase API Key is missing or invalid. Please check src/firebase/config.js.');
+            } else {
+                setError(err.message || 'Failed to save service center.');
+            }
         } finally {
             setLoading(false);
         }

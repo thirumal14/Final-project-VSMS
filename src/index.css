@@ -295,56 +295,107 @@ tbody tr:hover {
   color: #DC2626 !important;
 }
 
-/* Customer Portal Specific Styles (Navy Blue and Off-white Theme) */
-.customer-portal-bg {
-  background: linear-gradient(135deg, #0F172A 0%, #1E3A8A 100%) !important;
-  background-attachment: fixed !important;
+/* Role-Based Themes */
+.layout {
+  min-height: 100vh;
+  transition: background-color 0.3s ease;
 }
 
-.customer-card-gradient {
-  background: #FDFCFB;
-  /* Off-white */
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  backdrop-filter: blur(10px);
+/* Guest (Login) & Admin - White Background */
+.theme-guest,
+.theme-admin {
+  background-color: #FFFFFF;
+  background-image: url('./assets/bg-light.png');
+  /* Keep original texture */
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+  color: #000000;
+}
+
+/* Service Center - Light Green & White */
+.theme-service-center {
+  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+  color: #14532d;
+  /* Dark Green Text */
+}
+
+.theme-service-center .card {
+  background: #FFFFFF;
+  border-color: #bbf7d0;
+}
+
+.theme-service-center .app-header {
+  background-color: rgba(255, 255, 255, 0.9);
+  border-color: #bbf7d0;
+}
+
+.theme-service-center .btn-primary {
+  background-color: #16a34a;
+  /* Green 600 */
+}
+
+.theme-service-center .btn-primary:hover {
+  background-color: #15803d;
+  /* Green 700 */
+}
+
+/* Customer - Split Dark/Light Theme with White Header */
+.theme-customer {
+  /* Gradient: Top 540px Dark Blue, Bottom White */
+  background: linear-gradient(to bottom, #0F172A 0%, #0F172A 500px, #F8FAFC 500px, #F8FAFC 100%);
+  background-attachment: fixed;
+  /* Fixed as requested */
+  color: #F8FAFC;
+  /* Default light, overridden in content sections */
+}
+
+/* Header - White Bar (Fixed & Full Width) */
+.theme-customer .app-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  max-width: 100%;
+  transform: none;
+  border-radius: 0;
+  background-color: #FFFFFF;
+  border: none;
+  border-bottom: 1px solid #E2E8F0;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  z-index: 1000;
+}
+
+.theme-customer .app-header .logo,
+.theme-customer .app-header nav strong,
+.theme-customer .app-header nav span {
+  color: #1E293B !important;
+  /* Dark Slate Text */
+}
+
+.theme-customer .app-header .btn-outline {
+  border-color: #CBD5E1;
+  color: #64748B;
+}
+
+.theme-customer .app-header .btn-outline:hover {
+  background-color: #F1F5F9;
   color: #0F172A;
-  /* Navy text on cards */
 }
 
-.customer-text-gradient {
-  background: linear-gradient(to right, #1E3A8A, #172554);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  color: transparent;
+/* Reset generic overrides from previous edit to allow specific section styling */
+.theme-customer .card {
+  /* Default reset, controlled by inline/specific styles now */
+  border: 1px solid #E2E8F0;
+  box-shadow: var(--shadow-md);
 }
 
-.customer-heading-main {
-  background: linear-gradient(to bottom, #FDFCFB 20%, #1e293b 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+.theme-customer .btn-primary {
+  background-color: #0284C7;
+  /* Sky 600 */
 }
 
-
-.customer-stat-gradient {
-  background: linear-gradient(to bottom, #1E3A8A, #3B82F6);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  color: transparent;
-}
-
-.customer-btn-gradient {
-  background: linear-gradient(135deg, #1E3A8A 0%, #172554 100%);
-  color: white !important;
-  border: none !important;
-  transition: opacity 0.2s, transform 0.2s;
-}
-
-.customer-btn-gradient:hover {
-  opacity: 0.9;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(30, 58, 138, 0.4);
+.theme-customer .btn-primary:hover {
+  background-color: #0369A1;
+  /* Sky 700 */
 }

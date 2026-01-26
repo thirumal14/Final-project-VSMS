@@ -63,7 +63,7 @@ const ServiceCenterList = () => {
                             ) : (
                                 filteredCenters.map((center, i) => (
                                     <tr key={i} style={{ borderBottom: '1px solid #E2E8F0' }}>
-                                        <td style={tdStyle}>{center['Name of Service Station / Shop'] || center.center_name || center.centerName}</td>
+                                        <td style={tdStyle}>{center.name || center['Name of Service Station / Shop'] || center.center_name || center.centerName}</td>
                                         <td style={tdStyle}>{center['Owner Name'] || center.owner_name || center.ownerName}</td>
                                         <td style={tdStyle}><span style={{ fontFamily: 'monospace' }}>{center['Business Registration (BR) Number'] || center.br_number || center.brNumber}</span></td>
                                         <td style={tdStyle}>
