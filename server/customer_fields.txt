@@ -1,0 +1,14 @@
+customor_id
+Full Name
+NIC Number
+Date of Birth
+Telephone Number
+TIN Number
+Address
+Vehicle Name (Make)
+Model
+Vehicle Number (Plate)
+Frame Number
+Engine Number
+username
+password
