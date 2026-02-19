@@ -1,4 +1,4 @@
-const API_BASE_URL = 'http://localhost:5000/api';
+const API_BASE_URL = 'http://127.0.0.1:5000/api';
 
 export const API_URL = API_BASE_URL;
 
@@ -23,18 +23,24 @@ export const getCustomers = async () => {
         const customers = await handleResponse(response);
 
         // Fetch vehicles for each customer to get counts
-        // Note: In a production app, the backend should return this count.
-        // For now, we'll do a separate fetch if needed, or better, fetch all vehicles once.
-        const vResponse = await fetch(`${API_BASE_URL}/vehicles`);
-        const vehicles = await handleResponse(vResponse);
+        let vehicles = [];
+        try {
+            const vResponse = await fetch(`${API_BASE_URL}/vehicles`);
+            vehicles = await handleResponse(vResponse);
+        } catch (vErr) {
+            console.warn('Failed to fetch vehicles for counts:', vErr);
+            // Continue without vehicle counts (they will be 0)
+        }
 
         return customers.map(c => ({
             ...c,
-            vehicleCount: vehicles.filter(v => v.customerId?._id === c._id || v.customerId === c._id).length
+            vehicleCount: vehicles.filter(v =>
+                (v.customerId && (v.customerId === c._id || v.customerId._id === c._id))
+            ).length
         }));
     } catch (error) {
         console.error('Error fetching customers:', error);
-        return [];
+        throw error; // Propagate error to UI
     }
 };
 
@@ -72,17 +78,21 @@ export const saveCustomer = async (customer) => {
         });
         const savedCustomer = await handleResponse(response);
 
-        // Add first vehicle
-        await addVehicle({
-            customerId: savedCustomer._id,
-            vehicleName: customer.vehicleName,
-            model: customer.model,
-            vehicleNumber: customer.vehicleNumber,
-            frameNumber: customer.frameNumber,
-            engineNumber: customer.engineNumber
-        });
+        // Add first vehicle only if vehicle data is provided
+        if (customer.vehicleNumber) {
+            await addVehicle({
+                customerId: savedCustomer._id,
+                vehicleName: customer.vehicleName,
+                model: customer.model,
+                vehicleNumber: customer.vehicleNumber,
+                frameNumber: customer.frameNumber,
+                engineNumber: customer.engineNumber,
+                manufactureYear: customer.manufactureYear,
+                registeredYear: customer.registeredYear
+            });
+        }
 
-        return true;
+        return savedCustomer; // Return the full saved customer object (including _id)
     } catch (error) {
         console.error('Error saving customer:', error);
         throw error;
@@ -231,4 +241,54 @@ export const updateVehicle = async (id, data) => {
         body: JSON.stringify(data)
     });
     return handleResponse(response);
+};
+
+export const transferVehicle = async (vehicleId, newCustomerId, notes) => {
+    try {
+        const response = await fetch(`${API_BASE_URL}/vehicles/transfer/${vehicleId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ newCustomerId, notes })
+        });
+        return handleResponse(response);
+    } catch (error) {
+        console.error('Error transferring vehicle:', error);
+        throw error;
+    }
+};
+
+export const getComplaints = async () => {
+    try {
+        const response = await fetch(`${API_BASE_URL}/complaints`);
+        return handleResponse(response);
+    } catch (error) {
+        console.error('Error fetching complaints:', error);
+        return [];
+    }
+};
+
+export const sendComplaint = async (complaintData) => {
+    try {
+        const response = await fetch(`${API_BASE_URL}/complaints`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(complaintData)
+        });
+        return handleResponse(response);
+    } catch (error) {
+        console.error('Error sending complaint:', error);
+        throw error;
+    }
+};
+
+export const markComplaintAsRead = async (id) => {
+    try {
+        const response = await fetch(`${API_BASE_URL}/complaints/${id}/read`, {
+            method: 'PUT'
+        });
+        return handleResponse(response);
+    } catch (error) {
+        console.error('Error marking complaint as read:', error);
+        throw error;
+    }
 };
