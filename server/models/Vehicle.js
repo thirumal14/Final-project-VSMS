@@ -8,7 +8,12 @@ const vehicleSchema = new mongoose.Schema({
     frameNumber: { type: String, required: true },
     engineNumber: { type: String, required: true },
     manufactureYear: { type: Number },
-    registeredYear: { type: Number }
+    registeredYear: { type: Number },
+    ownershipHistory: [{
+        customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer' },
+        transferDate: { type: Date, default: Date.now },
+        notes: String
+    }]
 }, { timestamps: true });
 
 const Vehicle = mongoose.model('Vehicle', vehicleSchema);

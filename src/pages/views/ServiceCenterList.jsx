@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getServiceCenters } from '../../utils/storage';
+import { ArrowLeft, Home } from 'lucide-react';
+import AdminLayout from '../../components/AdminLayout';
 
 const ServiceCenterList = () => {
     const navigate = useNavigate();
@@ -20,11 +22,16 @@ const ServiceCenterList = () => {
     );
 
     return (
-        <div className="animate-fade-in">
+        <AdminLayout>
+            <div className="animate-fade-in">
             <div style={{ marginBottom: '2rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                    <button onClick={() => navigate(-1)} className="btn btn-outline">← Back</button>
-                    <button onClick={() => navigate('/dashboard')} className="btn btn-outline">🏠 Main Menu</button>
+                    <button onClick={() => navigate(-1)} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <ArrowLeft size={18} /> Back
+                    </button>
+                    <button onClick={() => navigate('/')} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <Home size={18} /> Main Menu
+                    </button>
                     <h2>Registered Service Centers</h2>
                 </div>
                 <button onClick={() => navigate('/register/service-center')} className="btn btn-primary">+ New Center</button>
@@ -33,7 +40,7 @@ const ServiceCenterList = () => {
             <div style={{ marginBottom: '1.5rem' }}>
                 <input
                     type="text"
-                    placeholder="🔍 Search by BR Number..."
+                    placeholder="Search by BR Number..."
                     className="form-input"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
@@ -86,7 +93,8 @@ const ServiceCenterList = () => {
                     </table>
                 </div>
             </div>
-        </div>
+            </div>
+        </AdminLayout>
     );
 };
 

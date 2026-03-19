@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getServiceCenters, deleteJob, updateJob, addVehicle, updateCustomer, updateVehicle, API_URL } from '../../utils/storage';
 import { useAuth } from '../../context/AuthContext';
+import { ArrowLeft, Home, Trash2, Edit2, History } from 'lucide-react';
+import AdminLayout from '../../components/AdminLayout';
 
 const VehicleHistory = () => {
     const { id } = useParams();
@@ -157,12 +159,12 @@ const VehicleHistory = () => {
 
     const startEditCustomer = () => {
         setCustomerForm({
-            name: customer['Full Name'] || '',
-            nic: customer['NIC Number'] || '',
-            phone: customer['Telephone Number'] || '',
-            address: customer['Address'] || '',
-            tin: customer['TIN Number'] || '',
-            dob: customer['Date of Birth'] || ''
+            name: customer.fullName || customer['Full Name'] || customer.full_name || customer.name || '',
+            nic: customer.nicNumber || customer['NIC Number'] || customer.nic_number || customer.nic || '',
+            phone: customer.telephoneNumber || customer['Telephone Number'] || customer.telephone_number || customer.phone || '',
+            address: customer.address || customer['Address'] || '',
+            tin: customer.tinNumber || customer['TIN Number'] || customer.tin_number || customer.tin || '',
+            dob: customer.dob || customer['Date of Birth'] || customer.date_of_birth || ''
         });
         setIsEditingCustomer(true);
         setCustomerError('');
@@ -175,13 +177,27 @@ const VehicleHistory = () => {
             const updated = await updateCustomer(id, {
                 fullName: customerForm.name,
                 nicNumber: customerForm.nic,
-                telephoneNumber: customerForm.phone,
+                phone: customerForm.phone, // Changed from telephoneNumber to phone to match Schema
                 address: customerForm.address,
                 tinNumber: customerForm.tin,
                 dob: customerForm.dob
             });
-            setCustomer({ ...customer, ...updated, 'Full Name': updated.fullName || customerForm.name }); // Optimistic/Merged update
+
+            // Map the backend response fields to the frontend state structure
+            const updatedState = {
+                ...customer,
+                ...updated,
+                'Full Name': updated.fullName || customerForm.name,
+                'NIC Number': updated.nicNumber || customerForm.nic,
+                'Telephone Number': updated.phone || customerForm.phone,
+                'Address': updated.address || customerForm.address,
+                'TIN Number': updated.tinNumber || customerForm.tin,
+                'Date of Birth': updated.dob || customerForm.dob
+            };
+
+            setCustomer(updatedState);
             setIsEditingCustomer(false);
+            alert("Customer details updated successfully!"); // Feedback to user
         } catch (err) {
             setCustomerError(err.message);
         }
@@ -255,7 +271,7 @@ const VehicleHistory = () => {
 
     if (!customer) return <div className="animate-fade-in" style={{ padding: '2rem' }}><h3>Loading history...</h3></div>;
 
-    return (
+    const content = (
         <div className="animate-fade-in">
             <div style={{
                 marginBottom: '2rem',
@@ -272,22 +288,17 @@ const VehicleHistory = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
                         <button onClick={() => navigate(-1)} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <span>←</span> Back
+                            <ArrowLeft size={18} /> Back
                         </button>
-                        <button onClick={() => navigate(user?.role === 'customer' ? '/customer/dashboard' : '/dashboard')} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <span>🏠</span> Main Menu
+                        <button onClick={() => navigate(user?.role === 'customer' ? '/customer/dashboard' : '/')} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            <Home size={18} /> Main Menu
                         </button>
                     </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flex: 1, justifyContent: 'center' }}>
                     <h2 style={{ margin: 0, fontSize: '1.5rem', color: '#1E293B' }}>
-                        Management: <span style={{ color: 'var(--primary-color)', fontWeight: 700 }}>{customer['Full Name']}</span>
+                        Customer: <span style={{ color: 'var(--primary-color)', fontWeight: 700 }}>{customer.fullName || customer['Full Name']}</span>
                     </h2>
-                    {isAdmin && (
-                        <button onClick={startEditCustomer} className="btn btn-outline" style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                            <span>✏️</span> Edit
-                        </button>
-                    )}
                 </div>
                 {isAdmin && (
                     <button
@@ -393,9 +404,16 @@ const VehicleHistory = () => {
 
             {regSuccess && <div style={{ padding: '1rem', backgroundColor: '#D1FAE5', color: '#065F46', borderRadius: '8px', marginBottom: '2rem' }}>{regSuccess}</div>}
 
-            <div style={{ marginBottom: '2rem' }}>
+            <div style={{ marginBottom: '4rem' }}>
+                {isAdmin && (
+                    <div style={{ marginBottom: '2.5rem', display: 'flex', justifyContent: 'flex-start' }}>
+                        <button onClick={startEditCustomer} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            <Edit2 size={16} /> Edit Customer Details
+                        </button>
+                    </div>
+                )}
                 <h4 style={{ marginBottom: '1rem' }}>Select Vehicle to View History:</h4>
-                <div style={{ display: 'flex', gap: '1rem', overflowX: 'auto', paddingBottom: '0.5rem' }}>
+                <div style={{ display: 'flex', gap: '1.5rem', overflowX: 'auto', paddingBottom: '1rem' }}>
                     {vehicles.length === 0 ? <p>No vehicles registered for this customer.</p> :
                         vehicles.map(v => (
                             <button
@@ -424,7 +442,7 @@ const VehicleHistory = () => {
                         <div className="card">
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', borderBottom: '1px solid #eee', paddingBottom: '0.5rem' }}>
                                 <h4 style={{ margin: 0 }}>Vehicle Information</h4>
-                                {isAdmin && <button onClick={startEditVehicle} className="btn btn-outline" style={{ padding: '0.25rem 0.5rem', fontSize: '0.8rem' }}>✏️ Edit</button>}
+                                {isAdmin && <button onClick={startEditVehicle} className="btn btn-outline" style={{ padding: '0.25rem 0.5rem', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}><Edit2 size={14} /> Edit</button>}
                             </div>
                             <div style={infoGrid}>
                                 <span style={labelStyle}>Make/Model:</span> <span>{selectedVehicle.make} {selectedVehicle.model}</span>
@@ -434,10 +452,41 @@ const VehicleHistory = () => {
                                 <span style={labelStyle}>Manufactured:</span> <span>{selectedVehicle.manufactureYear || 'N/A'}</span>
                                 <span style={labelStyle}>Registered:</span> <span>{selectedVehicle.registeredYear || 'N/A'}</span>
                             </div>
+
+                            {/* Previous Owners Section */}
+                            {selectedVehicle.ownershipHistory && selectedVehicle.ownershipHistory.length > 0 && (
+                                <div style={{ marginTop: '1.5rem', paddingTop: '1rem', borderTop: '1px solid #E2E8F0' }}>
+                                    <h5 style={{ margin: '0 0 0.5rem 0', color: '#64748B', fontSize: '0.95rem' }}>Ownership History</h5>
+                                    <table style={{ width: '100%', fontSize: '0.9rem', borderCollapse: 'collapse' }}>
+                                        <thead>
+                                            <tr style={{ textAlign: 'left', color: '#94A3B8', borderBottom: '1px solid #E2E8F0' }}>
+                                                <th style={{ padding: '0.5rem 0', fontWeight: 600 }}>Previous Owner</th>
+                                                <th style={{ padding: '0.5rem 0', fontWeight: 600, textAlign: 'right' }}>Transfer Date</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {[...selectedVehicle.ownershipHistory].reverse().map((history, idx) => (
+                                                <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                                    <td style={{ padding: '0.5rem 0', color: '#475569', fontWeight: 500 }}>
+                                                        {history.customerId?.fullName || history.customerId?.name || 'Unknown'}
+                                                    </td>
+                                                    <td style={{ padding: '0.5rem 0', color: '#64748B', textAlign: 'right' }}>
+                                                        {new Date(history.transferDate).toLocaleDateString()}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
                         </div>
                     </div>
 
-                    <h3>Service Logs ({jobs.length})</h3>
+                    <div style={{ marginTop: '3rem' }}>
+                        <h3 style={{ marginBottom: '1.5rem', fontSize: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                            <History size={24} color="var(--primary-color)" />
+                            Service Logs ({jobs.length})
+                        </h3>
                     <div className="card" style={{ padding: '0', overflow: 'hidden', marginTop: '1rem' }}>
                         {jobs.length === 0 ? (
                             <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
@@ -468,8 +517,12 @@ const VehicleHistory = () => {
                                             {isAdmin && (
                                                 <td style={{ ...tdStyle, textAlign: 'center' }}>
                                                     <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem' }}>
-                                                        <button onClick={() => startEdit(job)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.2rem' }} title="Edit Log">✏️</button>
-                                                        <button onClick={() => handleDelete(job.id || job._id)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.2rem' }} title="Delete Log">🗑️</button>
+                                                        <button onClick={() => startEdit(job)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary-color)' }} title="Edit Log">
+                                                            <Edit2 size={20} />
+                                                        </button>
+                                                        <button onClick={() => handleDelete(job.id || job._id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444' }} title="Delete Log">
+                                                            <Trash2 size={20} />
+                                                        </button>
                                                     </div>
                                                 </td>
                                             )}
@@ -478,6 +531,7 @@ const VehicleHistory = () => {
                                 </tbody>
                             </table>
                         )}
+                    </div>
                     </div>
 
                     {/* Edit Job Modal */}
@@ -533,30 +587,30 @@ const VehicleHistory = () => {
                         <form onSubmit={handleUpdateCustomer}>
                             <div className="form-group">
                                 <label className="form-label">Full Name</label>
-                                <input className="form-input" value={customerForm.name} onChange={e => setCustomerForm({ ...customerForm, name: e.target.value })} required />
+                                <input className="form-input" value={customerForm.name || ''} onChange={e => setCustomerForm({ ...customerForm, name: e.target.value })} required />
                             </div>
                             <div className="form-group">
                                 <label className="form-label">Address</label>
-                                <textarea className="form-input" rows="2" value={customerForm.address} onChange={e => setCustomerForm({ ...customerForm, address: e.target.value })} required />
+                                <textarea className="form-input" rows="2" value={customerForm.address || ''} onChange={e => setCustomerForm({ ...customerForm, address: e.target.value })} required />
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                                 <div className="form-group">
                                     <label className="form-label">Phone</label>
-                                    <input className="form-input" value={customerForm.phone} onChange={e => setCustomerForm({ ...customerForm, phone: e.target.value })} required />
+                                    <input className="form-input" value={customerForm.phone || ''} onChange={e => setCustomerForm({ ...customerForm, phone: e.target.value })} required />
                                 </div>
                                 <div className="form-group">
                                     <label className="form-label">NIC</label>
-                                    <input className="form-input" value={customerForm.nic} onChange={e => setCustomerForm({ ...customerForm, nic: e.target.value })} required />
+                                    <input className="form-input" value={customerForm.nic || ''} onChange={e => setCustomerForm({ ...customerForm, nic: e.target.value })} required />
                                 </div>
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                                 <div className="form-group">
                                     <label className="form-label">TIN</label>
-                                    <input className="form-input" value={customerForm.tin} onChange={e => setCustomerForm({ ...customerForm, tin: e.target.value })} />
+                                    <input className="form-input" value={customerForm.tin || ''} onChange={e => setCustomerForm({ ...customerForm, tin: e.target.value })} />
                                 </div>
                                 <div className="form-group">
                                     <label className="form-label">DOB</label>
-                                    <input className="form-input" type="date" value={customerForm.dob} onChange={e => setCustomerForm({ ...customerForm, dob: e.target.value })} />
+                                    <input className="form-input" type="date" value={customerForm.dob || ''} onChange={e => setCustomerForm({ ...customerForm, dob: e.target.value })} />
                                 </div>
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem', marginTop: '1.5rem' }}>
@@ -620,6 +674,12 @@ const VehicleHistory = () => {
                     </div>
                 </div>
             )}
+        </div>
+    );
+
+    return (
+        <div className="animate-fade-in" style={{ padding: '2rem', maxWidth: '1200px', margin: '0 auto' }}>
+            {content}
         </div>
     );
 };

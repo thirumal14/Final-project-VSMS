@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getCustomers, deleteCustomer } from '../../utils/storage';
+import { ArrowLeft, Home } from 'lucide-react';
+import AdminLayout from '../../components/AdminLayout';
 
 const CustomerList = () => {
     const navigate = useNavigate();
@@ -38,9 +40,9 @@ const CustomerList = () => {
 
     const filteredCustomers = customers.filter(c => {
         const query = searchTerm.toLowerCase();
-        const nicValue = (c['NIC Number'] || c.nic_number || c.nic || '').toString().toLowerCase();
+        const nicValue = (c.nicNumber || c['NIC Number'] || c.nic_number || c.nic || '').toString().toLowerCase();
         const vehicleValue = (c['Vehicle Number (Plate)'] || c.vehicle_number_plate || c.vehicleNumber || '').toString().toLowerCase();
-        const nameValue = (c['Full Name'] || c.full_name || c.name || '').toString().toLowerCase();
+        const nameValue = (c.fullName || c['Full Name'] || c.full_name || c.name || '').toString().toLowerCase();
 
         return nicValue.includes(query) || vehicleValue.includes(query) || nameValue.includes(query);
     });
@@ -53,11 +55,16 @@ const CustomerList = () => {
     };
 
     return (
-        <div className="animate-fade-in">
+        <AdminLayout>
+            <div className="animate-fade-in">
             <div style={{ marginBottom: '2rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                    <button onClick={() => navigate(-1)} className="btn btn-outline">← Back</button>
-                    <button onClick={() => navigate('/dashboard')} className="btn btn-outline">🏠 Main Menu</button>
+                    <button onClick={() => navigate(-1)} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <ArrowLeft size={18} /> Back
+                    </button>
+                    <button onClick={() => navigate('/')} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <Home size={18} /> Main Menu
+                    </button>
                     <h2>Registered Customers</h2>
                 </div>
                 <button onClick={() => navigate('/register/customer')} className="btn btn-primary">+ New Customer</button>
@@ -71,18 +78,12 @@ const CustomerList = () => {
             <div style={{ marginBottom: '1.5rem', display: 'flex', gap: '1rem', alignItems: 'flex-end' }}>
                 <input
                     type="text"
-                    placeholder="🔍 Search by NIC Number..."
+                    placeholder="Search by NIC, Name, or Plate..."
                     className="form-input"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     style={{ maxWidth: '400px' }}
                 />
-                <details style={{ marginTop: '0.5rem', fontSize: '0.8rem' }}>
-                    <summary>Debug Info (Raw Data)</summary>
-                    <pre style={{ backgroundColor: '#eee', padding: '0.5rem', borderRadius: '4px' }}>
-                        {JSON.stringify(customers, null, 2)}
-                    </pre>
-                </details>
             </div>
 
             <div className="card" style={{ padding: '0', overflow: 'hidden' }}>
@@ -109,8 +110,8 @@ const CustomerList = () => {
                             ) : (
                                 filteredCustomers.map((c, i) => (
                                     <tr key={i} style={{ borderBottom: '1px solid #E2E8F0' }}>
-                                        <td style={tdStyle}>{c['Full Name'] || c.full_name || c.name}</td>
-                                        <td style={tdStyle}>{c['NIC Number'] || c.nic_number || c.nic}</td>
+                                        <td style={tdStyle}>{c.fullName || c['Full Name'] || c.full_name || c.name}</td>
+                                        <td style={tdStyle}>{c.nicNumber || c['NIC Number'] || c.nic_number || c.nic}</td>
                                         <td style={tdStyle}>{c['Telephone Number'] || c.telephone_number || c.phone}</td>
                                         <td style={tdStyle}>
                                             <span style={{ backgroundColor: '#DBEAFE', color: '#1E40AF', padding: '0.2rem 0.5rem', borderRadius: '4px', fontSize: '0.85rem', fontWeight: 600 }}>
@@ -130,7 +131,7 @@ const CustomerList = () => {
                                                     History / Fleet
                                                 </button>
                                                 <button
-                                                    onClick={() => handleDelete(c.customor_id || c.id)}
+                                                    onClick={() => handleDelete(c._id || c.id)}
                                                     className="btn"
                                                     style={{
                                                         padding: '0.3rem 0.8rem',
@@ -153,7 +154,8 @@ const CustomerList = () => {
 
                 </div>
             </div>
-        </div>
+            </div>
+        </AdminLayout>
     );
 };
 

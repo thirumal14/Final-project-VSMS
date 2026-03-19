@@ -1,4 +1,4 @@
-const API_BASE_URL = 'http://127.0.0.1:5000/api';
+const API_BASE_URL = 'http://localhost:5000/api';
 
 export const API_URL = API_BASE_URL;
 
@@ -290,5 +290,15 @@ export const markComplaintAsRead = async (id) => {
     } catch (error) {
         console.error('Error marking complaint as read:', error);
         throw error;
+    }
+};
+
+export const getMessagesForUser = async (userId) => {
+    try {
+        const response = await fetch(`${API_BASE_URL}/complaints/recipient/${userId}`);
+        return handleResponse(response);
+    } catch (error) {
+        console.error('Error fetching user messages:', error);
+        return [];
     }
 };

@@ -1,9 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { API_URL } from '../utils/storage';
+import { useAuth } from '../context/AuthContext';
+import AdminLayout from '../components/AdminLayout';
+import AdminCalendar from '../components/AdminCalendar';
+import { Building2, Users, Car, UserPlus, Eye, ArrowRightLeft } from 'lucide-react';
 
 const Dashboard = () => {
     const navigate = useNavigate();
+    const { logout } = useAuth();
     const [stats, setStats] = useState({
         serviceCenters: 0,
         customers: 0,
@@ -35,59 +40,58 @@ const Dashboard = () => {
         fetchStats();
     }, []);
 
+    const iconStyle = {
+        color: 'var(--secondary-color)',
+        marginBottom: '0.5rem'
+    };
+
     return (
-        <div className="animate-fade-in">
-            <h2 style={{ marginBottom: '2rem', textAlign: 'center' }}>A centralized Vehicle Management System for Admin</h2>
+        <AdminLayout>
+            <div className="animate-fade-in">
+                <h2 style={{ marginBottom: '2rem', color: '#1e293b' }}>Dashboard Overview</h2>
 
-            {/* Stats Overview */}
-            <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                gap: '1.5rem',
-                marginBottom: '3rem'
-            }}>
-                <div className="card" style={{ padding: '1.5rem', textAlign: 'center' }}>
-                    <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🏢</div>
-                    <div style={{ fontSize: '2rem', fontWeight: 'bold', color: 'var(--primary-color)' }}>
-                        {stats.serviceCenters}
+                {/* Stats Overview */}
+                <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                    gap: '1.5rem',
+                    marginBottom: '3rem'
+                }}>
+                    <div className="card" style={{ padding: '1.5rem', textAlign: 'center' }}>
+                        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.5rem' }}>
+                            <Building2 size={40} style={iconStyle} />
+                        </div>
+                        <div style={{ fontSize: '2.5rem', fontWeight: 'bold', color: 'var(--primary-color)' }}>
+                            {stats.serviceCenters}
+                        </div>
+                        <div style={{ color: '#64748B', fontWeight: 500 }}>Service Centers</div>
                     </div>
-                    <div style={{ color: '#64748B' }}>Service Centers</div>
-                </div>
-                <div className="card" style={{ padding: '1.5rem', textAlign: 'center' }}>
-                    <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>👥</div>
-                    <div style={{ fontSize: '2rem', fontWeight: 'bold', color: 'var(--primary-color)' }}>
-                        {stats.customers}
+                    <div className="card" style={{ padding: '1.5rem', textAlign: 'center' }}>
+                        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.5rem' }}>
+                            <Users size={40} style={iconStyle} />
+                        </div>
+                        <div style={{ fontSize: '2.5rem', fontWeight: 'bold', color: 'var(--primary-color)' }}>
+                            {stats.customers}
+                        </div>
+                        <div style={{ color: '#64748B', fontWeight: 500 }}>Customers</div>
                     </div>
-                    <div style={{ color: '#64748B' }}>Customers</div>
-                </div>
-                <div className="card" style={{ padding: '1.5rem', textAlign: 'center' }}>
-                    <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🚗</div>
-                    <div style={{ fontSize: '2rem', fontWeight: 'bold', color: 'var(--primary-color)' }}>
-                        {stats.vehicles}
+                    <div className="card" style={{ padding: '1.5rem', textAlign: 'center' }}>
+                        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.5rem' }}>
+                            <Car size={40} style={iconStyle} />
+                        </div>
+                        <div style={{ fontSize: '2.5rem', fontWeight: 'bold', color: 'var(--primary-color)' }}>
+                            {stats.vehicles}
+                        </div>
+                        <div style={{ color: '#64748B', fontWeight: 500 }}>Registered Vehicles</div>
                     </div>
-                    <div style={{ color: '#64748B' }}>Registered Vehicles</div>
                 </div>
+
+
+
+                {/* Calendar Section */}
+                <AdminCalendar />
             </div>
-
-            <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-                gap: '2rem',
-                marginTop: '1rem'
-            }}>
-                <div className="card" style={{ textAlign: 'center', cursor: 'pointer' }} onClick={() => navigate('/register')}>
-                    <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>📝</div>
-                    <h3 style={{ marginBottom: '0.5rem' }}>Register</h3>
-                    <p style={{ color: 'var(--text-secondary)' }}>Create new accounts for Customers and Service Centers</p>
-                </div>
-
-                <div className="card" style={{ textAlign: 'center', cursor: 'pointer' }} onClick={() => navigate('/view')}>
-                    <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>👁️</div>
-                    <h3 style={{ marginBottom: '0.5rem' }}>View Details</h3>
-                    <p style={{ color: 'var(--text-secondary)' }}>Browse and manage registered Customers and Service Centers</p>
-                </div>
-            </div>
-        </div>
+        </AdminLayout>
     );
 };
 

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { saveServiceCenter } from '../../utils/storage';
+import { ArrowLeft, Home } from 'lucide-react';
+import AdminLayout from '../../components/AdminLayout';
 
 const ServiceCenterForm = () => {
     const navigate = useNavigate();
@@ -62,10 +64,15 @@ const ServiceCenterForm = () => {
     };
 
     return (
-        <div className="animate-fade-in" style={{ maxWidth: '600px', margin: '0 auto' }}>
+        <AdminLayout>
+            <div className="animate-fade-in" style={{ maxWidth: '600px', margin: '0 auto' }}>
             <div style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                <button onClick={() => navigate(-1)} className="btn btn-outline">← Back</button>
-                <button onClick={() => navigate('/dashboard')} className="btn btn-outline">🏠 Main Menu</button>
+                <button onClick={() => navigate(-1)} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <ArrowLeft size={18} /> Back
+                </button>
+                <button onClick={() => navigate('/')} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <Home size={18} /> Main Menu
+                </button>
             </div>
             <div className="card">
                 <div style={{ marginBottom: '1.5rem', textAlign: 'center' }}>
@@ -118,7 +125,8 @@ const ServiceCenterForm = () => {
                     </button>
                 </form>
             </div>
-        </div>
+            </div>
+        </AdminLayout>
     );
 };
 

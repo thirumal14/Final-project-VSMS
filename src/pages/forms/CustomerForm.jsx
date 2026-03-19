@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { saveCustomer, API_URL } from '../../utils/storage';
+import { ArrowLeft, Home } from 'lucide-react';
+import AdminLayout from '../../components/AdminLayout';
 
 const CustomerForm = () => {
     const navigate = useNavigate();
@@ -124,11 +126,16 @@ const CustomerForm = () => {
     const inputBorder = isExistingCustomer ? '1px solid #5EEAD4' : '1px solid #CBD5E1';
 
     return (
-        <div className="animate-fade-in" style={{ maxWidth: '600px', margin: '0 auto' }}>
+        <AdminLayout>
+            <div className="animate-fade-in" style={{ maxWidth: '600px', margin: '0 auto' }}>
             <div style={{ marginBottom: '2rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                <button onClick={() => navigate(-1)} className="btn btn-outline">← Back</button>
-                <button onClick={() => navigate('/dashboard')} className="btn btn-outline">🏠 Main Menu</button>
-                <h2>Customer Registration</h2>
+                <button onClick={() => navigate(-1)} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <ArrowLeft size={18} /> Back
+                </button>
+                <button onClick={() => navigate('/')} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <Home size={18} /> Main Menu
+                </button>
+                <h2 style={{ margin: 0 }}>Customer Registration</h2>
             </div>
 
             <div className="card">
@@ -223,7 +230,8 @@ const CustomerForm = () => {
                     </button>
                 </form>
             </div>
-        </div>
+            </div>
+        </AdminLayout>
     );
 };
 

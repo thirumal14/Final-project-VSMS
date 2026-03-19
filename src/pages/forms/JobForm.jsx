@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getServiceCenters, saveJob, API_URL } from '../../utils/storage';
+import { ArrowLeft, Home } from 'lucide-react';
+import AdminLayout from '../../components/AdminLayout';
 
 const JobForm = () => {
     const navigate = useNavigate();
@@ -145,7 +147,7 @@ const JobForm = () => {
             if (user?.role === 'service-center') {
                 navigate('/service-center/dashboard');
             } else {
-                navigate('/dashboard');
+                navigate('/');
             }
         } catch (err) {
             console.error('Job save error:', err);
@@ -155,12 +157,16 @@ const JobForm = () => {
         }
     };
 
-    return (
-        <div className="animate-fade-in" style={{ maxWidth: '600px', margin: '0 auto' }}>
+    const content = (
+        <div className="animate-fade-in" style={{ maxWidth: '800px', margin: '0 auto' }}>
             <div style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                <button onClick={() => navigate(-1)} className="btn btn-outline">← Back</button>
-                <button onClick={() => navigate(user?.role === 'service-center' ? '/service-center/dashboard' : '/dashboard')} className="btn btn-outline">🏠 Main Menu</button>
-                <h2>Record Service Job</h2>
+                <button onClick={() => navigate(-1)} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <ArrowLeft size={18} /> Back
+                </button>
+                <button onClick={() => navigate(user?.role === 'service-center' ? '/service-center/dashboard' : '/')} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <Home size={18} /> Main Menu
+                </button>
+                <h2 style={{ margin: 0 }}>Record Service Job</h2>
             </div>
 
             <div className="card">
@@ -171,7 +177,7 @@ const JobForm = () => {
                         <input
                             type="text"
                             className="form-input"
-                            placeholder="🔍 Type plate number or name..."
+                            placeholder="Type plate number or name..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             style={{ marginBottom: '0.5rem' }}
@@ -305,6 +311,12 @@ const JobForm = () => {
             </div>
         </div>
     );
+
+    if (user?.role === 'admin') {
+        return <AdminLayout>{content}</AdminLayout>;
+    }
+
+    return content;
 };
 
 export default JobForm;
